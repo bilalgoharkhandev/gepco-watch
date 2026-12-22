@@ -1,0 +1,24 @@
+{
+  "name": "gepco-watch",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Watch GEPCO shutdown PDFs and alert when your area is listed.",
+  "scripts": {
+    "dev": "tsx watch server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "cheerio": "^1.2.0",
+    "express": "^5.3.0",
+    "nodemailer": "^11.0.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "unpdf": "^3.1.0"
+  }
+}

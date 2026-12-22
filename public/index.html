@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GEPCO Watch</title>
+    <meta
+      name="description"
+      content="Watch GEPCO shutdown PDFs and alert when your area is listed."
+    />
+    <meta property="og:title" content="GEPCO Watch" />
+    <meta
+      property="og:description"
+      content="Watch GEPCO shutdown PDFs and alert when your area is listed."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, -apple-system, sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        max-width: 900px;
+        margin-inline: auto;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 1.6rem;
+      }
+      h2 {
+        font-size: 1.1rem;
+        margin: 24px 0 8px;
+      }
+      p.subtitle {
+        margin: 0 0 20px;
+        opacity: 0.78;
+      }
+      section {
+        border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+        border-radius: 8px;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      label.field {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      input[type="text"] {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        font-size: 0.95rem;
+        border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+        border-radius: 6px;
+        background: transparent;
+        color: inherit;
+      }
+      .options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin: 12px 0;
+        font-size: 0.92rem;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 12px;
+      }
+      button {
+        padding: 8px 14px;
+        font-size: 0.95rem;
+        border-radius: 6px;
+        border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+        background: color-mix(in srgb, currentColor 8%, transparent);
+        color: inherit;
+        cursor: pointer;
+      }
+      button.primary {
+        font-weight: 600;
+        background: #1d4ed8;
+        color: #ffffff;
+        border-color: #1d4ed8;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+      .meta-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 8px 16px;
+        font-size: 0.9rem;
+      }
+      .warning {
+        padding: 10px 12px;
+        border-radius: 6px;
+        border: 1px solid #d97706;
+        background: color-mix(in srgb, #d97706 12%, transparent);
+        margin: 8px 0;
+        font-size: 0.9rem;
+      }
+      .error {
+        padding: 10px 12px;
+        border-radius: 6px;
+        border: 1px solid #dc2626;
+        background: color-mix(in srgb, #dc2626 12%, transparent);
+        margin: 8px 0;
+        font-size: 0.9rem;
+      }
+      .result-card {
+        border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+        border-radius: 6px;
+        padding: 12px;
+        margin-top: 10px;
+      }
+      .result-title {
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .result-status {
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        opacity: 0.8;
+      }
+      .hits {
+        margin: 8px 0 0;
+        padding-left: 18px;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 0.85rem;
+      }
+      pre.seen-list {
+        max-height: 220px;
+        overflow: auto;
+        font-size: 0.8rem;
+        padding: 10px;
+        border-radius: 6px;
+        background: color-mix(in srgb, currentColor 6%, transparent);
+        margin: 8px 0 0;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>GEPCO Watch</h1>
+      <p class="subtitle">
+        Watch GEPCO shutdown PDFs and alert when your area is listed.
+      </p>
+    </header>
+
+    <section aria-label="Configuration">
+      <div class="meta-grid">
+        <div>
+          <strong>Source:</strong>
+          <a id="source-link" href="https://www.gepco.com.pk/shutdowns.aspx" target="_blank" rel="noopener noreferrer">
+            gepco.com.pk/shutdowns.aspx
+          </a>
+        </div>
+        <div><strong>Gmail SMTP (env):</strong> <span id="gmail-status">Checking...</span></div>
+        <div><strong>Seen PDFs in memory:</strong> <span id="seen-count">0</span></div>
+      </div>
+    </section>
+
+    <section aria-label="Run Check">
+      <form id="check-form">
+        <label class="field" for="areas-input">Watched Areas (comma-separated)</label>
+        <input id="areas-input" type="text" placeholder="Model Town" />
+
+        <div class="options">
+          <label>
+            <input id="send-notifications" type="checkbox" checked />
+            Send notifications on match
+          </label>
+          <label>
+            <input id="ignore-seen" type="checkbox" />
+            Re-check already seen PDFs
+          </label>
+        </div>
+
+        <div class="actions">
+          <button id="run-btn" class="primary" type="submit">Run Watch Check</button>
+          <button id="clear-seen-btn" type="button">Clear Seen Cache</button>
+        </div>
+      </form>
+    </section>
+
+    <section aria-label="Check Results">
+      <h2>Latest Check Results</h2>
+      <div id="results-container">No checks run yet.</div>
+    </section>
+
+    <section aria-label="Seen Keys">
+      <h2>Seen PDF Keys (in-memory replacement for <code>seen.json</code>)</h2>
+      <pre id="seen-list" class="seen-list">[]</pre>
+    </section>
+
+    <script>
+      const areasInput = document.getElementById("areas-input");
+      const sendNotificationsInput = document.getElementById("send-notifications");
+      const ignoreSeenInput = document.getElementById("ignore-seen");
+      const runBtn = document.getElementById("run-btn");
+      const clearSeenBtn = document.getElementById("clear-seen-btn");
+      const gmailStatus = document.getElementById("gmail-status");
+      const seenCountEl = document.getElementById("seen-count");
+      const seenListEl = document.getElementById("seen-list");
+      const resultsContainer = document.getElementById("results-container");
+      const checkForm = document.getElementById("check-form");
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      async function loadSeen() {
+        const res = await fetch("/api/seen");
+        const data = await res.json();
+        const list = Array.isArray(data.seen) ? data.seen : [];
+        seenCountEl.textContent = String(list.length);
+        seenListEl.textContent = JSON.stringify(list, null, 2);
+      }
+
+      function renderRun(run) {
+        resultsContainer.textContent = "";
+        if (!run) {
+          resultsContainer.textContent = "No checks run yet.";
+          return;
+        }
+
+        resultsContainer.appendChild(
+          el(
+            "p",
+            "",
+            `Checked at ${new Date(run.checkedAt).toLocaleString()} — ${run.rowsFound} row(s) found for areas: ${run.areas.join(", ")}`
+          )
+        );
+
+        if (run.error) {
+          resultsContainer.appendChild(el("div", "error", `Error: ${run.error}`));
+        }
+
+        if (Array.isArray(run.warnings)) {
+          for (const warning of run.warnings) {
+            resultsContainer.appendChild(el("div", "warning", warning));
+          }
+        }
+
+        if (Array.isArray(run.results)) {
+          for (const row of run.results) {
+            const card = el("div", "result-card");
+            card.appendChild(el("div", "result-title", row.title));
+            const statusLabel = row.status.replace(/_/g, " ");
+            const pageMeta = row.pageCount ? ` • ${row.pageCount} page(s)` : "";
+            card.appendChild(el("div", "result-status", statusLabel + pageMeta));
+
+            if (row.error) {
+              card.appendChild(el("div", "error", row.error));
+            }
+            if (Array.isArray(row.needsOcrPages) && row.needsOcrPages.length > 0) {
+              card.appendChild(
+                el(
+                  "div",
+                  "warning",
+                  `Scanned page(s) requiring OCR: ${row.needsOcrPages.join(", ")}`
+                )
+              );
+            }
+            if (Array.isArray(row.hits) && row.hits.length > 0) {
+              const ul = el("ul", "hits");
+              for (const hit of row.hits) {
+                ul.appendChild(el("li", "", hit));
+              }
+              card.appendChild(ul);
+            } else if (row.status === "no_match") {
+              card.appendChild(el("p", "", "Area not found in this PDF."));
+            }
+
+            if (Array.isArray(row.notifications) && row.notifications.length > 0) {
+              const summary = row.notifications
+                .map((n) => (n.ok ? `${n.channel}: sent` : `${n.channel}: failed (${n.error})`))
+                .join(" | ");
+              card.appendChild(el("p", "", `Notifications: ${summary}`));
+            }
+
+            resultsContainer.appendChild(card);
+          }
+        }
+      }
+
+      async function loadConfig() {
+        const res = await fetch("/api/config");
+        const cfg = await res.json();
+        areasInput.value = (cfg.defaultAreas || ["Model Town"]).join(", ");
+        gmailStatus.textContent = cfg.gmailConfigured ? "Configured" : "Not set";
+        seenCountEl.textContent = String(cfg.seenCount || 0);
+        if (cfg.lastRun) renderRun(cfg.lastRun);
+        await loadSeen();
+      }
+
+      checkForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        runBtn.disabled = true;
+        runBtn.textContent = "Checking...";
+        try {
+          const res = await fetch("/api/check", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              areas: areasInput.value,
+              sendNotifications: sendNotificationsInput.checked,
+              ignoreSeen: ignoreSeenInput.checked,
+            }),
+          });
+          const data = await res.json();
+          renderRun(data);
+          await loadSeen();
+        } catch (err) {
+          resultsContainer.textContent = "";
+          resultsContainer.appendChild(
+            el("div", "error", `Request failed: ${err.message || String(err)}`)
+          );
+        } finally {
+          runBtn.disabled = false;
+          runBtn.textContent = "Run Watch Check";
+        }
+      });
+
+      clearSeenBtn.addEventListener("click", async () => {
+        await fetch("/api/seen", { method: "DELETE" });
+        await loadSeen();
+      });
+
+      loadConfig().catch((err) => {
+        resultsContainer.textContent = `Failed to load config: ${err.message || String(err)}`;
+      });
+    </script>
+  </body>
+</html>

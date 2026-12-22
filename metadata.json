@@ -1,0 +1,5 @@
+{
+  "name": "GEPCO Watch",
+  "description": "Watch GEPCO shutdown PDFs and alert when your area is listed.",
+  "requestFramePermissions": []
+}
