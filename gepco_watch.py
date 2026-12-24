@@ -84,8 +84,16 @@ def main():
     if not AREAS:
         sys.exit("AREAS is empty. Set the AREAS secret (comma-separated area names).")
     print(f"Checking {URL} for areas: {', '.join(AREAS)}", flush=True)
-    response = session.get(URL, timeout=60)
-    response.raise_for_status()
+    try:
+        response = session.get(URL, timeout=60)
+        response.raise_for_status()
+    except requests.exceptions.RequestException as error:
+        print(
+            f"GEPCO site is unavailable ({error}); skipping notifications. "
+            "Will retry on the next scheduled run.",
+            flush=True,
+        )
+        return
     soup = BeautifulSoup(response.text, "html.parser")
     rows = [r for r in soup.find_all("tr") if "shutdown" in r.get_text().lower()
             and re.search(r"\d{2}/\d{2}/\d{4}", r.get_text())]
